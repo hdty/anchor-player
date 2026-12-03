@@ -57,32 +57,42 @@ const _playing = PlayerViewData(
 );
 
 // 履歴つきの空状態。実際の使い方（連番の教材を順に進める）に近い見え方を確認する。
-const _empty = PlayerViewData(recentPaths: [
-  r'D:\english\Ba_046.mp3',
-  r'D:\english\Ba_043.mp3',
-  r'D:\english\Ba_039.mp3',
-  r'D:\english\Ba_045.mp3',
-  r'D:\english\Ba_042.mp3',
-]);
+const _empty = PlayerViewData(
+  recentPaths: [
+    r'D:\english\Ba_046.mp3',
+    r'D:\english\Ba_043.mp3',
+    r'D:\english\Ba_039.mp3',
+    r'D:\english\Ba_045.mp3',
+    r'D:\english\Ba_042.mp3',
+  ],
+);
 
 Future<void> _capture(
   WidgetTester tester,
   String name,
   ThemeData theme,
-  PlayerViewData data,
-) async {
-  await tester.pumpWidget(RepaintBoundary(
-    key: _boundary,
-    child: MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: theme,
-      home: PlayerView(data: data, commands: _NoopCommands()),
+  PlayerViewData data, {
+  Size size = _windowsSize,
+}) async {
+  final view =
+      TestWidgetsFlutterBinding.instance.platformDispatcher.views.first;
+  view.physicalSize = size;
+  view.devicePixelRatio = 1.0;
+  await tester.pumpWidget(
+    RepaintBoundary(
+      key: _boundary,
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: theme,
+        home: PlayerView(data: data, commands: _NoopCommands()),
+      ),
     ),
-  ));
+  );
   await tester.pumpAndSettle();
 
-  final boundary =
-      tester.renderObject<RenderRepaintBoundary>(find.byKey(_boundary));
+  final boundary = tester.renderObject<RenderRepaintBoundary>(
+    find.byKey(_boundary),
+  );
   // toImage / toByteData はラスタスレッドの完了を待つ実際の非同期処理なので、
   // testWidgets の擬似時間の中では永久に完了しない。runAsync で本物の時間に戻す。
   await tester.runAsync(() async {
@@ -97,21 +107,35 @@ Future<void> _capture(
 
 final _boundary = GlobalKey();
 
-void main() {
-  setUp(() {
-    // 画面サイズは Windows 版の既定ウィンドウに近い比率。
-    // 何も指定しないと 800x600 になり、実際より窮屈に見える。
-    final view = TestWidgetsFlutterBinding.instance.platformDispatcher.views.first;
-    view.physicalSize = const Size(900, 620);
-    view.devicePixelRatio = 1.0;
-  });
+/// Windows 版の既定ウィンドウに近い比率。
+/// 何も指定しないと 800x600 になり、実際より窮屈に見える。
+const _windowsSize = Size(900, 620);
 
+/// iPhone 15 の論理解像度。横幅が狭いので、速度の8段や微調整の6ボタンが
+/// はみ出さないかはここで見る。
+const _phoneSize = Size(393, 852);
+
+void main() {
   testWidgets('プレビュー画像を書き出す', (tester) async {
     await _capture(tester, 'light_playing', AppTheme.light(), _playing);
     await _capture(tester, 'dark_playing', AppTheme.dark(), _playing);
     await _capture(tester, 'light_empty', AppTheme.light(), _empty);
     await _capture(tester, 'dark_empty', AppTheme.dark(), _empty);
+    await _capture(
+      tester,
+      'phone_playing',
+      AppTheme.light(),
+      _playing,
+      size: _phoneSize,
+    );
+    await _capture(
+      tester,
+      'phone_empty',
+      AppTheme.light(),
+      _empty,
+      size: _phoneSize,
+    );
     // ignore: avoid_print
-    print('build/preview/ に 4 枚書き出しました。');
+    print('build/preview/ に 6 枚書き出しました。');
   });
 }

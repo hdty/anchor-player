@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import 'layout.dart';
 
 /// アンカーの現在位置と微調整ボタンを1行にまとめたもの。
 ///
@@ -55,32 +56,56 @@ class AnchorNudgeRow extends StatelessWidget {
     final anchorColors = context.anchorColors;
     final onContainer = anchorColors.onAnchorContainer;
 
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        for (final step in _steps)
-          _NudgeButton(
-            label: _label(step, negative: true),
-            tooltip:
-                'Anchor ${_label(step, negative: true)} s (hold to repeat)',
-            color: onContainer,
-            enabled: enabled,
-            onTap: () => onNudge(-step),
-          ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: _AnchorReadout(anchor: anchor, enabled: enabled),
+    final minus = [
+      for (final step in _steps)
+        _NudgeButton(
+          label: _label(step, negative: true),
+          tooltip: 'Anchor ${_label(step, negative: true)} s (hold to repeat)',
+          color: onContainer,
+          enabled: enabled,
+          onTap: () => onNudge(-step),
         ),
-        for (final step in _steps.reversed)
-          _NudgeButton(
-            label: _label(step, negative: false),
-            tooltip:
-                'Anchor ${_label(step, negative: false)} s (hold to repeat)',
-            color: onContainer,
-            enabled: enabled,
-            onTap: () => onNudge(step),
-          ),
-      ],
+    ];
+    final plus = [
+      for (final step in _steps.reversed)
+        _NudgeButton(
+          label: _label(step, negative: false),
+          tooltip: 'Anchor ${_label(step, negative: false)} s (hold to repeat)',
+          color: onContainer,
+          enabled: enabled,
+          onTap: () => onNudge(step),
+        ),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth >= kNarrowWidth) {
+          return Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              ...minus,
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: _AnchorReadout(anchor: anchor, enabled: enabled),
+              ),
+              ...plus,
+            ],
+          );
+        }
+        // 狭いときは時刻を上段へ逃がし、6つのボタンで幅を等分する。
+        // 全部を1行に押し込むと入りきらず、小さくすると押しにくくなる。
+        return Column(
+          children: [
+            _AnchorReadout(anchor: anchor, enabled: enabled),
+            const SizedBox(height: 2),
+            Row(
+              children: [
+                for (final b in [...minus, ...plus]) Expanded(child: b),
+              ],
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -146,8 +171,10 @@ class _NudgeButtonState extends State<_NudgeButton> {
 
   void _startRepeat() {
     _timer?.cancel();
-    _timer =
-        Timer.periodic(const Duration(milliseconds: 110), (_) => widget.onTap());
+    _timer = Timer.periodic(
+      const Duration(milliseconds: 110),
+      (_) => widget.onTap(),
+    );
   }
 
   void _stopRepeat() {

@@ -205,9 +205,30 @@ setLoopMode なので、それらを await してから `_startPlayback()` で�
 壊れてきた箇所なので、中核操作を壊すリスクを取らず現状を維持している。
 **「アクセシビリティ対応済み」ではなく「読み上げは改善、Tab 移動は未対応」**が正確。
 
+### 画面幅への対応
+閾値は `lib/ui/layout.dart` の **`kNarrowWidth`（500pt）ただ1箇所**。
+これ未満を「狭い」とみなし、`LayoutBuilder` で配置を変える。
+スマートフォンは常に狭い側（iPhone 15 で 393pt）、Windows の既定ウィンドウは広い側。
+
+| 要素 | 広い | 狭い |
+|---|---|---|
+| Jump to Anchor / Set here | 横に並べる | Jump を全幅にし、Set here を下へ |
+| アンカー微調整 | 時刻を挟んで6ボタンを1行 | 時刻を上段へ逃がし、6ボタンで幅を等分 |
+| 再生速度（8段） | 連結セグメント1本 | 2行に割る（遅い側 / 速い側） |
+
+**狭い側でボタンを小さくしない。** シャドーイング中に片手で何度も押すので、
+スマホでこそ大きい方がよい。縦には余裕がある（iPhone 15 で 852pt）。
+
+画面はもともとコンテンツ幅 620pt 想定で組んであり、iPhone 幅では
+アンカーの行が 151px、微調整の行が 173px はみ出していた。速度8段も
+1段 44px まで潰れていた。**配布中の Android APK もスマホでは同じ状態だった**
+（手元がタブレットだったため気づいていなかった）。
+`test/narrow_layout_test.dart` が再発を見張る。
+
 ### プレビュー
-`flutter test tools/gen_preview.dart` で `build/preview/` にライト / ダーク × 再生中 / 空状態の
-画像を書き出す。`PlayerView` が再生状態を外から受け取るだけの `StatelessWidget` なので、
+`flutter test tools/gen_preview.dart` で `build/preview/` に6枚書き出す。
+ライト / ダーク × 再生中 / 空状態に加え、**iPhone 幅（393x852）の2枚**
+（`phone_playing` / `phone_empty`）。狭い画面の破綻はここで目視できる。`PlayerView` が再生状態を外から受け取るだけの `StatelessWidget` なので、
 音声エンジンなしで画面だけを組み上げられる。実機を起動せずに配色とレイアウトを確認できる。
 
 ## 未実装 / 将来検討

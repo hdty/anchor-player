@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import 'anchor_mark.dart';
 import 'anchor_nudge_row.dart';
+import 'layout.dart';
 import 'marker_seek_bar.dart';
 
 /// 画面が描くのに必要な状態だけをまとめたもの。
@@ -60,11 +61,7 @@ abstract class PlayerCommands {
 const List<double> kSpeeds = [0.6, 0.7, 0.8, 0.9, 1.0, 1.25, 1.5, 2.0];
 
 class PlayerView extends StatelessWidget {
-  const PlayerView({
-    super.key,
-    required this.data,
-    required this.commands,
-  });
+  const PlayerView({super.key, required this.data, required this.commands});
 
   final PlayerViewData data;
   final PlayerCommands commands;
@@ -76,7 +73,9 @@ class PlayerView extends StatelessWidget {
         // ファイルを開く導線はここ1箇所だけ。以前はタイトル文字の隠しタップと
         // 右上のフォルダボタンが同じ動作を二重に持っていた。
         title: _FileButton(
-            fileName: data.fileName, onPressed: commands.openFile),
+          fileName: data.fileName,
+          onPressed: commands.openFile,
+        ),
         titleSpacing: 8,
         actions: [
           IconButton(
@@ -104,16 +103,15 @@ class PlayerView extends StatelessWidget {
           SizedBox(
             width: 96,
             height: 96,
-            child: CustomPaint(
-              painter: const AnchorMarkPainter.icon(),
-            ),
+            child: CustomPaint(painter: const AnchorMarkPainter.icon()),
           ),
           const SizedBox(height: 24),
           Text(
             'Drop an anchor anywhere in a track,\nand jump back to it with one key.',
             textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium
-                ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: 20),
           FilledButton.icon(
@@ -144,8 +142,9 @@ class PlayerView extends StatelessWidget {
           Text(
             'Recent',
             textAlign: TextAlign.center,
-            style: theme.textTheme.labelMedium
-                ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: 4),
           for (final path in data.recentPaths)
@@ -217,10 +216,7 @@ class PlayerView extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 2),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                _TimeText(data.position),
-                _TimeText(data.duration),
-              ],
+              children: [_TimeText(data.position), _TimeText(data.duration)],
             ),
           ),
           const SizedBox(height: 12),
@@ -276,43 +272,77 @@ class PlayerView extends StatelessWidget {
     final anchorColors = context.anchorColors;
     return _Section(
       color: anchorColors.anchorContainer,
-      child: Column(
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              // コア機能。破壊的操作の色(error)ではなくアンカー専用色を使う。
-              FilledButton.icon(
-                onPressed: commands.jumpToAnchor,
-                icon: const Icon(Icons.keyboard_return, size: 22),
-                label: const Text('Jump to Anchor'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: anchorColors.anchor,
-                  foregroundColor: anchorColors.onAnchor,
-                  minimumSize: const Size(230, 52),
-                  textStyle: const TextStyle(
-                      fontSize: 16, fontWeight: FontWeight.w600),
-                ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final narrow = constraints.maxWidth < kNarrowWidth;
+          // コア機能。破壊的操作の色(error)ではなくアンカー専用色を使う。
+          final jump = FilledButton.icon(
+            onPressed: commands.jumpToAnchor,
+            icon: const Icon(Icons.keyboard_return, size: 22),
+            label: const Text('Jump to Anchor'),
+            style: FilledButton.styleFrom(
+              backgroundColor: anchorColors.anchor,
+              foregroundColor: anchorColors.onAnchor,
+              minimumSize: const Size(230, 52),
+              textStyle: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
               ),
-              const SizedBox(width: 12),
-              TextButton.icon(
-                onPressed: commands.setAnchorToCurrent,
-                icon: const Icon(Icons.my_location, size: 18),
-                label: const Text('Set here'),
-                style: TextButton.styleFrom(
-                  foregroundColor: anchorColors.onAnchorContainer,
-                  minimumSize: const Size(0, 44),
+            ),
+          );
+          final setHere = TextButton.icon(
+            onPressed: commands.setAnchorToCurrent,
+            icon: const Icon(Icons.my_location, size: 18),
+            label: const Text('Set here'),
+            style: TextButton.styleFrom(
+              foregroundColor: anchorColors.onAnchorContainer,
+              minimumSize: const Size(0, 44),
+            ),
+          );
+
+          return Column(
+            children: [
+              // 狭いときは横に並べず、Jump を全幅にして Set here を下へ。
+              // 縮めると押しにくくなるので、主役の Jump はむしろ大きくする。
+              if (narrow) ...[
+                SizedBox(width: double.infinity, child: jump),
+                setHere,
+              ] else
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [jump, const SizedBox(width: 12), setHere],
                 ),
+              const SizedBox(height: 4),
+              AnchorNudgeRow(
+                anchor: data.anchor,
+                enabled: true,
+                onNudge: commands.nudgeAnchor,
               ),
             ],
-          ),
-          const SizedBox(height: 4),
-          AnchorNudgeRow(
-            anchor: data.anchor,
-            enabled: true,
-            onNudge: commands.nudgeAnchor,
-          ),
-        ],
+          );
+        },
+      ),
+    );
+  }
+
+  /// 速度の連結セグメント1本ぶん。行を分けても使えるよう切り出してある。
+  ///
+  /// 2行に割ると選択中の速度は片方の行にしか無いので、持っていない側は
+  /// 空選択にする（`emptySelectionAllowed`）。
+  Widget _speedBar(List<double> speeds) {
+    return SegmentedButton<double>(
+      segments: [
+        for (final s in speeds) ButtonSegment(value: s, label: Text('${s}x')),
+      ],
+      selected: speeds.contains(data.speed) ? {data.speed} : const <double>{},
+      emptySelectionAllowed: true,
+      showSelectedIcon: false,
+      onSelectionChanged: (values) {
+        if (values.isNotEmpty) commands.setSpeed(values.first);
+      },
+      style: SegmentedButton.styleFrom(
+        visualDensity: VisualDensity.compact,
+        textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
       ),
     );
   }
@@ -325,23 +355,27 @@ class PlayerView extends StatelessWidget {
       children: [
         Text(
           'Speed',
-          style: theme.textTheme.labelMedium
-              ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          style: theme.textTheme.labelMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
         ),
         const SizedBox(height: 8),
-        SegmentedButton<double>(
-          segments: [
-            for (final s in kSpeeds)
-              ButtonSegment(value: s, label: Text('${s}x')),
-          ],
-          selected: {data.speed},
-          showSelectedIcon: false,
-          onSelectionChanged: (values) => commands.setSpeed(values.first),
-          style: SegmentedButton.styleFrom(
-            visualDensity: VisualDensity.compact,
-            textStyle:
-                const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-          ),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth >= kNarrowWidth) {
+              return _speedBar(kSpeeds);
+            }
+            // 狭いときは8段を2行に割る。1行のままだと1段が44pxまで潰れて
+            // ラベルが読めない。遅い側と速い側で分けるのが意味的にも自然。
+            final half = kSpeeds.length ~/ 2;
+            return Column(
+              children: [
+                _speedBar(kSpeeds.sublist(0, half)),
+                const SizedBox(height: 6),
+                _speedBar(kSpeeds.sublist(half)),
+              ],
+            );
+          },
         ),
       ],
     );
@@ -418,8 +452,10 @@ class _FileButton extends StatelessWidget {
           ),
           style: TextButton.styleFrom(
             foregroundColor: theme.colorScheme.onSurface,
-            textStyle:
-                const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
+            textStyle: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w500,
+            ),
           ),
         ),
       ),
